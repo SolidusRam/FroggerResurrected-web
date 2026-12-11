@@ -90,6 +90,7 @@ void init_game_state(game_state* state) {
     state->remaining_time = state->max_time;
     state->last_update = time(NULL);
     state->tane_occupate = 0;
+    atomic_init(&state->bullet_threads, 0);
     state->player_on_crocodile = false;
     state->player_crocodile_id = -1;
     
@@ -215,6 +216,7 @@ void* game_thread(void* arg) {
         // Timer e variabile del tempo  
         time_t current_time = time(NULL);
         if (current_time - state->last_update >= 1) {
+            bool time_reset = false;
             pthread_mutex_lock(&state->game_mutex);
             state->last_update = current_time;
             state->remaining_time--;
@@ -225,12 +227,18 @@ void* game_thread(void* arg) {
                 state->vite--;
                 max_height_reached = GAME_HEIGHT-2;
                 if (state->vite > 0) {
-                    reset_player_safely(state);
+                    time_reset = true;
                 } else {
                     state->game_over = true;
                 }
             }
             pthread_mutex_unlock(&state->game_mutex);
+
+            // reset_player_safely() blocca game_mutex: va chiamata dopo averlo
+            // rilasciato, altrimenti il thread si blocca su sé stesso (deadlock)
+            if (time_reset) {
+                reset_player_safely(state);
+            }
         }
         
         // Rana sopra coccodrillo

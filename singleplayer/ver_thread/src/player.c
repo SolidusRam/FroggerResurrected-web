@@ -1,5 +1,6 @@
 #include "../include/game.h"
 #include "../include/audio.h" // Added
+#include "../include/utils.h"
 #include <unistd.h>
 #include <stdlib.h>
 

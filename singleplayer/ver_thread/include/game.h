@@ -5,6 +5,7 @@
 #include <ncurses.h>
 #include <time.h>
 #include <pthread.h>
+#include <stdatomic.h>
 
 // Game constants
 #define GAME_WIDTH 80
@@ -102,6 +103,10 @@ typedef struct {
     int player_crocodile_id;          
 
     circular_buffer event_buffer;
+
+    // Thread dei proiettili ancora in vita. I proiettili sono thread
+    // "detached" (nessuno fa join): a fine partita si aspetta che arrivi a 0.
+    atomic_int bullet_threads;
 } game_state;
 
 // Thread argument structures
@@ -126,6 +131,13 @@ bool rana_coccodrillo(position* rana_pos, position crocodile_positions[], int nu
 bool frog_on_the_water(position* rana_pos);
 int find_free_bullet_slot(game_state* state);
 void create_bullet(game_state* state, int x, int y, int direction, bool is_enemy);
+
+// Buffer circolare produttore/consumatore (buffer.c)
+void buffer_init(circular_buffer* buf, int capacity);
+void buffer_destroy(circular_buffer* buf);
+void buffer_put(circular_buffer* buf, game_message* item);
+void buffer_get(circular_buffer* buf, game_message* msg);
+bool buffer_try_get(circular_buffer* buf, game_message* msg);
 
 // Funzioni di inizializzazione e distruzione
 void init_game_state(game_state* state);

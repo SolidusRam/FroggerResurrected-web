@@ -156,7 +156,7 @@ void* crocodile_thread(void* arg) {
         usleep(speed);
     }
     
-    // Libera la memoria allocate per i vari arguments
-    free(arg);
+    // Gli argomenti li alloca e li libera run_game() in main.c: liberarli
+    // anche qui era un doppio free quando il thread usciva da solo.
     return NULL;
 }

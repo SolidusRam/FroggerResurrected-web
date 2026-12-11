@@ -3,3 +3,6 @@ ver_processi/frogger
 .vscode/
 .space_threads/
 multiplayer/server/scoreboard.dat
+web/build/
+web/dist/
+web/third_party/

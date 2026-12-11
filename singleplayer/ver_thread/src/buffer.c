@@ -1,5 +1,6 @@
 #include "../include/game.h"
 #include <stdlib.h>
+#include <unistd.h>
 
 void buffer_init(circular_buffer* buf, int capacity) {
     buf->array = malloc(capacity * sizeof(game_message));

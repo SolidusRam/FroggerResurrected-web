@@ -86,7 +86,8 @@ void* bullet_thread(void* arg) {
     
     // Invia il messaggio finale
     buffer_put(&state->event_buffer, &final_msg);
-    
+
+    atomic_fetch_sub(&state->bullet_threads, 1);
     return NULL;
 }
 
@@ -123,7 +124,19 @@ void create_bullet(game_state* state, int x, int y, int direction, bool is_enemy
         args->bullet_id = bullet_idx;
         
         // Ora crea il thread con gli argomenti già inizializzati
-        pthread_create(&state->bullets[bullet_idx].thread_id, NULL, bullet_thread, args);
+        // Il thread si stacca subito (detach): quando finisce le sue risorse
+        // si liberano da sole. Senza join né detach ogni proiettile lasciava
+        // un thread "zombie" (nel browser: un Web Worker mai restituito).
+        atomic_fetch_add(&state->bullet_threads, 1);
+        if (pthread_create(&state->bullets[bullet_idx].thread_id, NULL, bullet_thread, args) == 0) {
+            pthread_detach(state->bullets[bullet_idx].thread_id);
+        } else {
+            atomic_fetch_sub(&state->bullet_threads, 1);
+            pthread_mutex_lock(&state->bullets[bullet_idx].pos.mutex);
+            state->bullets[bullet_idx].pos.active = false;
+            pthread_mutex_unlock(&state->bullets[bullet_idx].pos.mutex);
+            free(args);
+        }
     }
     
     pthread_mutex_unlock(&state->game_mutex);

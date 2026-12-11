@@ -84,7 +84,20 @@ void run_game() {
     
     // Chiusura del thread di gioco con join
     pthread_join(game_tid, NULL);
-    
+    state.game_over = true; // anche se il game thread è uscito per vite == 0
+
+    // Proiettili: sono thread detached, escono da soli vedendo game_over.
+    // Si aspetta che siano usciti tutti prima di distruggere lo stato (che
+    // vive sullo stack di questa funzione), svuotando intanto il buffer così
+    // nessun produttore resta bloccato in buffer_put(). Si continua a
+    // svuotare ancora per 400 ms, più del passo del coccodrillo più lento,
+    // così anche i coccodrilli escono dal loop prima del cancel.
+    game_message scarto;
+    for (int attesa_ms = 0; atomic_load(&state.bullet_threads) > 0 || attesa_ms < 400; attesa_ms++) {
+        while (buffer_try_get(&state.event_buffer, &scarto)) {}
+        usleep(1000);
+    }
+
     // Game over, clean up
     for (int i = 0; i < MAX_CROCODILES; i++) {
         pthread_cancel(crocodile_tids[i]);
@@ -93,13 +106,6 @@ void run_game() {
     pthread_cancel(player_tid);
     pthread_join(player_tid, NULL);
     
-    // Clean up proiettili
-    for (int i = 0; i < MAX_BULLETS; i++) {
-        if (state.bullets[i].pos.active) {
-            pthread_cancel(state.bullets[i].thread_id);
-            pthread_join(state.bullets[i].thread_id, NULL);
-        }
-    }
     
     // Libera la memoria degli argomenti dopo la terminazione di tutti i thread
     for (int i = 0; i < MAX_CROCODILES; i++) {
@@ -156,6 +162,20 @@ int main(int argc, char* argv[]) {
     signal(SIGINT, cleanup_handler);
     signal(SIGTERM, cleanup_handler);
     
+#ifdef __EMSCRIPTEN__
+    // Nel browser non esiste execl(): invece di riavviare il processo,
+    // si ricomincia con un ciclo finché il giocatore risponde S.
+    do {
+        run_game();
+    } while (ask_restart());
+
+    clear();
+    mvprintw(LINES/2, COLS/2 - 12, "Grazie per aver giocato!");
+    mvprintw(LINES/2 + 1, COLS/2 - 21, "Ricarica la pagina per una nuova partita.");
+    refresh();
+    return 0;
+#endif
+
     // Esegui una singola partita
     run_game();
     
