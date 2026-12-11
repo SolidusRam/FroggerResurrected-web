@@ -7,14 +7,22 @@
   function ensureContext() {
     if (ctx) return ctx;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    FILES.forEach(function (name, i) {
-      fetch('audio/' + name)
-        .then(function (r) { return r.arrayBuffer(); })
-        .then(function (data) { return ctx.decodeAudioData(data); })
-        .then(function (buf) { buffers[i] = buf; if (i === 0) startMusic(); })
-        .catch(function (e) { console.warn('audio', name, e); });
-    });
+    FILES.forEach(function (name, i) { load(name, i, 1); });
     return ctx;
+  }
+
+  // Al primo caricamento su GitHub Pages i file passano dal service worker
+  // di coi-serviceworker, e il più grande (la musica, 5 MB) a volte fallisce
+  // con "Failed to fetch": si riprova un paio di volte.
+  function load(name, i, attempt) {
+    fetch('audio/' + name)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+      .then(function (data) { return ctx.decodeAudioData(data); })
+      .then(function (buf) { buffers[i] = buf; if (i === 0) startMusic(); })
+      .catch(function (e) {
+        if (attempt < 3) setTimeout(function () { load(name, i, attempt + 1); }, 500 * attempt);
+        else console.warn('audio', name, e);
+      });
   }
 
   function startMusic() {
@@ -37,6 +45,7 @@
   });
 
   globalThis.froggerAudio = {
+    loaded: function () { return buffers.filter(Boolean).length; }, // per i test
     play: function (i) {
       // Come l'originale: il suono 0 (background) non si suona con play_sound
       if (i <= 0 || !ctx || !buffers[i]) return;
