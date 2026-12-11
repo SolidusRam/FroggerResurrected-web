@@ -66,7 +66,11 @@ $(BUILD)/pdc/%.o: $(PDC_DIR)/%.c
 serve: all
 	python3 tools/serve.py $(DIST)
 
+# Pubblica dist/ sul ramo gh-pages (GitHub Pages, nessuna build in CI)
+publish: all
+	tools/publish.sh
+
 clean:
 	rm -rf $(BUILD) $(DIST)
 
-.PHONY: all serve clean
+.PHONY: all serve publish clean

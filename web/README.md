@@ -24,9 +24,9 @@ make            # scarica PDCurses la prima volta, produce dist/
 make serve      # http://localhost:8000
 ```
 
-`dist/` è un sito statico: si pubblica così com'è. Su GitHub lo fa
-`.github/workflows/pages.yml` a ogni push su `main`: compila con Emscripten
-7.0.5 e pubblica su Pages. Aprire `index.html` dal
+`dist/` è un sito statico: si pubblica così com'è. Su GitHub Pages è
+servito dal ramo `gh-pages`, che contiene solo `dist/` compilato in locale
+(Emscripten 7.0.5), senza build in CI. Per aggiornarlo: `make publish`. Aprire `index.html` dal
 disco (`file://`) non funziona.
 
 **Prova automatica** (Chromium headless, solo swiftshader):
